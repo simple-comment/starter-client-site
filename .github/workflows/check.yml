@@ -1,6 +1,5 @@
 name: Check publication assets
 on:
-  pull_request:
   push:
     branches: [build-common-ground]
 permissions:
@@ -15,22 +14,28 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 24
-      - name: Check the Markdown dependency and lockfile
+      - run: npm ci
+      - name: Size the illustration and credited Unsplash photography for local hosting
         run: |
-          npm install --ignore-scripts --no-audit --no-fund --package-lock-only
-          cat package-lock.json
-          google-chrome --version
-      - name: Check selected public Unsplash photo downloads for local hosting
-        run: |
-          for id in qgHGDbbSNm8 d284XSho6gU DjXpk-YBNrw; do
-            curl -fsSL --max-time 25 -o "$id.jpg" -w "Photo $id %{http_code} %{content_type} %{url_effective}\n" "https://unsplash.com/photos/$id/download?w=1200" || continue
-            file "$id.jpg"
-          done
-      - name: Produce a web-sized edition of the original illustration
-        run: |
-          convert village.png -resize '1350x>' -quality 86 /tmp/village.webp
-          identify /tmp/village.webp
-          convert /tmp/village.webp -background '#faf7ed' -alpha remove -resize 550x /tmp/thumb.jpg
-          for image in /tmp/village.webp /tmp/thumb.jpg; do
-            base64 -w 2000 "$image" | sed "s/^/$(basename "$image") /"
-          done
+          npm install --prefix "$RUNNER_TEMP/images" --no-audit --no-fund sharp@0.34.5
+          cp village.png "$RUNNER_TEMP/images"
+          cd "$RUNNER_TEMP/images"
+          curl -fsSL "https://images.unsplash.com/photo-1675798227643-da319f8ee8f7?w=1400&q=88" -o bicycle
+          curl -fsSL "https://images.unsplash.com/photo-1464226184884-fa280b87c399?w=1400&q=88" -o harvest
+          curl -fsSL "https://raw.githubusercontent.com/asadwaleed2020/masterdata/a11324c8f52ecff382e88c21b0ecb2f5ec724b7a/assets/ir-guides/things-to-do-sheikh-zayed-festival-2026-27-tickets-timings-getting-there-cover.webp" -o festival
+          curl -fsSL "https://raw.githubusercontent.com/linlin-husky/Full-Stack-Project/0c7167ff793a34a7718b760eb6de336fced0c077/final/src/images/elaine-casap-qgHGDbbSNm8-unsplash.jpg" -o tomatoes || true
+          node --input-type=module <<'JS'
+          import sharp from 'sharp'
+          for (const id of ['village.png', 'bicycle', 'harvest', 'festival', 'tomatoes']) {
+            try {
+              const pic = sharp(id).rotate()
+              const {width, height} = await pic.metadata()
+              console.log('dimensions', id, width, height)
+              const web = await pic.resize(id === 'village.png' ? 1350 : 1200, null, { withoutEnlargement: true }).webp({quality:id === 'village.png' ? 86 : 80}).toBuffer()
+              const small = await sharp(web).resize(510).flatten({background:'#fbf8ef'}).jpeg().toBuffer()
+              for (const [label,buf] of [['preview',small],['full',web]]) {
+                for (const part of buf.toString('base64').match(/.{1,1900}/g)) console.log(label,id,part)
+              }
+            } catch (e) { console.log('problem',e.message) }
+          }
+          JS
