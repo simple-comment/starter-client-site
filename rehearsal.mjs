@@ -57,21 +57,176 @@ async function inspect(p) {
  console.log('view',new URL(p.url()).pathname, (await p.locator('body').innerText()).slice(-900))
  console.log('controls',await p.locator('input,textarea,button,select').evaluateAll(ns=>ns.map(n=>[n.tagName,n.type,n.name,n.placeholder,n.innerText,n.getAttribute('aria-label')].filter(Boolean).join('|')).slice(0,24)))
 }
-fs.mkdirSync('../client',{recursive:true})
-const { comments } = await import(process.env.GITHUB_WORKSPACE + '/comments.mjs')
-const embed = comments('/blog/winter/', { service })
-fs.writeFileSync('../client/index.html', '<!doctype html><title>Winter</title>'+embed.style+embed.section)
-console.log('collections',(await database.listCollections().toArray()).map(x=>x.name))
-for(const url of [service,publisher]){
- const p=await fresh()
- await p.goto(url)
- await p.waitForTimeout(1400)
- await inspect(p)
- if(url===publisher && await p.locator('textarea').count()){
-  await p.locator('textarea').first().fill('Test visit')
-  await p.waitForTimeout(500)
-  await inspect(p)
- }
+import sharp from "sharp"
+const source=process.env.GITHUB_WORKSPACE
+const build=(options={})=>execFileSync(process.execPath,['build.mjs'],{cwd:source,env:{...process.env,...options}})
+function client(config){
+ build(config)
+ fs.cpSync(source+'/dist','../client',{recursive:true})
 }
-await browser.close()
-process.exit(0)
+async function shot(p,label){
+ await p.evaluate(()=>document.fonts.ready)
+ const pic=await p.screenshot({fullPage:true})
+ fs.writeFileSync('../'+label+'.png',pic)
+ const thumb=await sharp(pic).resize({width:label==='mobile'?375:1040,withoutEnlargement:true}).jpeg({quality:79}).toBuffer()
+ for(const chunk of thumb.toString('base64').match(/.{1,1900}/g))console.log('proof',label,chunk)
+}
+async function design(){
+ client({})
+ const p=await fresh()
+ for(const [label,width,height,path] of [['desktop',1366,920,'/'],['story',1220,860,'/blog/2026-07-04-first-tomatoes-of-summer/'],['mobile',390,844,'/']]) {
+  await p.setViewportSize({width,height})
+  await p.goto(publisher+path)
+  await shot(p,label)
+ }
+ for(const width of [320,390,768,1024,1440]){
+  await p.setViewportSize({width,height:800})
+  for(const path of ['/','/examples/','/blog/','/blog/2026-12-15-winter-holiday-festival/','/festival/','/noticeboard/','/about/']){
+    await p.goto(publisher+path)
+    await p.evaluate(()=>document.fonts.ready)
+    const actual=await p.evaluate(()=>document.documentElement.scrollWidth)
+    if (actual>width) throw Error(path+' width '+actual+' at '+width)
+    assert.equal(await p.locator('h1').count(),1)
+    assert(await p.evaluate(()=>Array.from(document.images).every(i=>i.naturalWidth>0)))
+  }
+ }
+ console.log('PASS page widths, images, primary headings')
+ await p.close()
+}
+const festival='/blog/2026-12-15-winter-holiday-festival/'
+const repair='/blog/2026-09-12-saturday-at-the-repair-cafe/'
+const topics=database.collection('comments')
+let current
+const topicIds=async()=> (await topics.find({},{projection:{id:1}}).toArray()).map(x=>x.id)
+async function prepare(){
+ const p=current=await fresh()
+ await p.goto(service+'/')
+ await p.locator('input[type=text]').first().fill('site-owner')
+ await p.locator('input[type=password]').fill(process.env.SIMPLE_COMMENT_MODERATOR_PASSWORD)
+ await p.getByRole('button',{name:'Sign in',exact:true}).click()
+ await p.getByText('Discussions',{exact:true}).first().click()
+ await p.getByRole('button',{name:'Create discussion',exact:true}).first().click()
+ const field=p.locator('#new-topic-title')
+ await field.fill('Millbrook notices')
+ await field.press('Enter')
+ await p.getByText('Use on website',{exact:true}).first().click()
+ const id=await p.getByLabel('Discussion identifier').first().inputValue()
+ assert((await p.locator('details[open] code').first().textContent()).includes(JSON.stringify(id)))
+ assert(await topics.findOne({id}))
+ console.log('PASS Service Home title only -> Use on website',id)
+ await p.context().close()
+ return id
+}
+async function guest(){
+ const p=current=await fresh()
+ const network=[]
+ p.on('response',r=>network.push([r.request().method(),r.url(),r.status()]))
+ const visit=async(path,expected)=>{
+  network.length=0
+  await p.goto(path)
+  await p.locator('#simple-comment textarea').first().waitFor()
+  await p.waitForLoadState('networkidle')
+  const gets=network.filter(([method,url,status])=>method==='GET' && url.includes('/functions/topic/') && status===200)
+  assert(gets.length,'topic read '+path)
+  const id=gets.at(-1)[1].split('/').pop()
+  assert(gets.every(g=>g[1].endsWith('/'+id)))
+  if(expected)assert.equal(id,expected)
+  const paths=network.map(n=>n[1])
+  for(const asset of ['/js/simple-comment.js','/css/simple-comment-style.css','/.netlify/functions/verify']){
+    assert(network.some(n=>n[1]===service+asset && (asset.includes('verify') || n[2]===200)),'asset or verify '+asset)
+  }
+  assert(paths.filter(u=>u.includes('/.netlify/functions/')).every(u=>new URL(u).origin===service))
+  assert(!await p.locator('.unavailable').isVisible())
+  console.log('PASS assets and API',path,'->',id)
+  return id
+ }
+ const has=async text=>p.getByText(text,{exact:true}).first().waitFor()
+ const post=async(text,first=false)=>{
+  const area=p.locator('#simple-comment textarea').first()
+  await area.fill(text)
+  if(first){
+   const fields=p.locator('#simple-comment input:visible')
+   await fields.nth(0).fill('Test Neighbor')
+   await fields.nth(1).fill('fixture'+Date.now()+'@example.com')
+  }
+  await p.locator('#simple-comment button[type=submit]').last().click()
+  await has(text)
+  await p.reload()
+  await has(text)
+  await p.waitForLoadState('networkidle')
+  const cookies=await p.context().cookies()
+  assert(cookies.some(c=>c.httpOnly && c.secure && c.partitionKey),'expected partitioned HttpOnly cookie')
+  assert.equal(await p.locator('#simple-comment input:visible').count(),0)
+  console.log('PASS guest, reload and persisted partitioned session',text)
+ }
+ return {p,visit,has,post,network}
+}
+async function scenarios(id){
+ const cfg={COMMENT_SERVICE:service,NOTICEBOARD_ID:id}
+ client(cfg)
+ let {p,visit,post,has}=await guest()
+ const a=await visit(publisher+festival)
+ await post('A1 test lantern',true)
+ const b=await visit(publisher+repair)
+ assert.notEqual(a,b)
+ assert.equal(await p.getByText('A1 test lantern').count(),0)
+ await post('A2 test repair')
+ await visit(publisher+festival,a)
+ await has('A1 test lantern')
+ assert.equal(await p.getByText('A2 test repair').count(),0)
+ assert(fs.readFileSync('../client/examples/index.html','utf8').includes(a))
+ const md=source+'/content/blog/2026-12-15-winter-holiday-festival.md'
+ const original=fs.readFileSync(md,'utf8')
+ fs.writeFileSync(md,original.replace(/^#.*/, '# Changed headline'))
+ const newArticle=source+'/content/blog/first-frost.md'
+ fs.writeFileSync(newArticle,'# First frost\n\nTest from a new file.\n')
+ client(cfg)
+ fs.writeFileSync(md,original)
+ fs.unlinkSync(newArticle)
+ await visit(publisher+festival,a)
+ await has('A1 test lantern')
+ assert.equal(await p.locator('h1').textContent(),'Changed headline')
+ console.log('PASS A independent discussions + headline change')
+ const before=await topicIds()
+ const freshGuest=await guest()
+ const freshId=await freshGuest.visit(publisher+'/blog/first-frost/')
+ assert(!before.includes(freshId))
+ assert(await topics.findOne({id:freshId}))
+ assert(freshGuest.network.some(([method,url,status])=>method==='POST' && url.endsWith('/functions/topic') && status===201))
+ await freshGuest.post('B test frost',true)
+ console.log('PASS B created from clean browser on first visit')
+ current=p
+ await visit(publisher+'/festival/','winter-festival')
+ await post('C1 test program')
+ await visit(publisher+'/festival/visit/','winter-festival')
+ await has('C1 test program')
+ await post('C2 test visit')
+ await visit(publisher+'/festival/','winter-festival')
+ await has('C2 test visit')
+ console.log('PASS C both directions')
+ const count=await topics.countDocuments()
+ await visit(publisher+'/noticeboard/',id)
+ assert.equal(await topics.countDocuments(),count)
+ await post('D prepared notice')
+ await visit(publisher+'/noticeboard/',id)
+ await has('D prepared notice')
+ console.log('PASS D prepared topic, no second discussion')
+ const same=await guest()
+ await same.visit(service+'/village'+festival)
+ await same.post('Same origin test',true)
+ console.log('PASS same origin')
+ await same.visit(service+'/village/festival/','winter-festival')
+ await same.has('C1 test program')
+ console.log('PASS same-origin shared selection')
+}
+try {
+ await design()
+ const id=await prepare()
+ await scenarios(id)
+ await browser.close()
+ process.exit(0)
+} catch(e) {
+ console.error('stage failure',e.message.slice(0,480),e.stack?.split('\n').filter(l=>l.includes('rehearsal.mjs')).slice(-4))
+ if(current&&!current.isClosed()) await inspect(current)
+ process.exit(1)
+}

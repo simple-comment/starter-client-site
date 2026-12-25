@@ -1,0 +1,17 @@
+{
+  "title": "The Common Ground",
+  "author": "Nell Mercer",
+  "place": "Millbrook",
+  "navigation": {
+    "Home": "/",
+    "Journal": "/blog/",
+    "Events": "/festival/",
+    "Noticeboard": "/noticeboard/",
+    "About": "/about/",
+    "Examples": "/examples/"
+  },
+  "comments": {
+    "service": "",
+    "noticeboard": ""
+  }
+}

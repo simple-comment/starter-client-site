@@ -1,0 +1,149 @@
+@font-face {
+  font-family: Fraunces;
+  src: url("fraunces-latin-wght-normal.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: Fraunces;
+  src: url("fraunces-latin-wght-italic.woff2") format("woff2");
+  font-style: italic;
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+:root {
+  --paper: #fbf8ef;
+  --ink: #193e31;
+  --body: #354236;
+  --rust: #a44624;
+  --line: #cfcebe;
+  --quiet: #5e695d;
+  --display: Fraunces, Georgia, serif;
+  --sans: system-ui, sans-serif;
+}
+body { margin: 0; background: var(--paper); color: var(--body); font: 1.1rem/1.65 var(--sans); }
+.wrap { width: min(90%, 74rem); margin-inline: auto; }
+a { color: var(--ink); text-underline-offset: .22em; }
+a:hover { color: var(--rust); }
+:focus-visible { outline: 3px solid #c8591b; outline-offset: 4px; }
+.skip { position: absolute; top: -8rem; left: 1rem; padding: .5rem; background: white; }
+.skip:focus { top: 1rem; }
+.masthead, .brand, .masthead nav, .colophon, .section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+.masthead { padding-block: 1.55rem; border-bottom: 1px solid var(--line); }
+.masthead a, .button, .stories article > a, .return, .colophon a { text-decoration: none; }
+.brand { gap: .7rem; font: 640 clamp(1.38rem, 2.25vw, 1.85rem)/1.1 var(--display); letter-spacing: -.05em; }
+.masthead nav { gap: .35rem clamp(.8rem, 2.45vw, 2.2rem); }
+.masthead nav a { padding-block: .4rem; font-size: .96rem; font-weight: 550; }
+.masthead [aria-current] { color: var(--rust); box-shadow: inset 0 -2px; }
+.masthead nav a:hover, .colophon a:hover, .return:hover, .stories article > a:hover :is(h2,h3) {
+  text-decoration: underline;
+  text-decoration-thickness: .06em;
+}
+
+:where(.intro, .journal, .reading) :is(h1,h2,h3), .conversation > h2 {
+  margin: 0;
+  color: var(--ink);
+  font: 530 2.3rem/1.14 var(--display);
+  letter-spacing: -.035em;
+  overflow-wrap: anywhere;
+}
+.intro {
+  display: grid;
+  grid-template-columns: 46fr 54fr;
+  align-items: center;
+  padding-block: clamp(2.2rem, 4vw, 4.2rem);
+}
+.intro img { display: block; width: 100%; height: auto; }
+.kicker, .meta {
+  display: flex;
+  gap: .8rem;
+  align-items: center;
+  margin: 0;
+  color: var(--rust);
+  font: 700 .74rem/1.4 var(--sans);
+  letter-spacing: .13em;
+  text-transform: uppercase;
+}
+.kicker::before { content: ""; width: 2rem; height: 2px; background: currentColor; }
+.intro h1 {
+  margin-top: 1.15rem;
+  font-size: clamp(2.6rem, 5.2vw, 4.45rem);
+  line-height: 1.035;
+  letter-spacing: -.055em;
+}
+.intro em { font-weight: 440; color: var(--rust); }
+.intro p:not(.kicker) { max-width: 24em; font-size: clamp(1rem, 1.5vw, 1.2rem); line-height: 1.55; margin: 1.4rem 1rem 1.6rem 0; }
+.button {
+  display: inline-flex;
+  align-items: center;
+  gap: 1.2rem;
+  border-radius: 2rem;
+  padding: .82rem 1.45rem;
+  font: 600 .95rem/1.5 var(--sans);
+  background: var(--ink);
+  color: var(--paper);
+}
+.button span { font-size: 1.4rem; line-height: 1; }
+.button:hover { background: var(--rust); color: white; }
+.section-head { border-top: 1px solid var(--line); padding-block: 2rem 1.55rem; }
+.section-head h2 { font-size: clamp(1.8rem, 3.25vw, 2.5rem); }
+.section-head a, .return { font: 600 .93rem var(--sans); }
+.stories { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3rem clamp(1.4rem, 2.65vw, 2.2rem); }
+.stories article > a { display: block; }
+.stories .photo { aspect-ratio: 1.62; object-fit: cover; margin-bottom: 1.2rem; }
+.photo { display: block; width: 100%; height: auto; border-radius: .45rem; }
+.meta time { display: flex; align-items: center; gap: .75rem; font-weight: 550; color: var(--quiet); letter-spacing: .04em; }
+.meta time::before { content: ""; background: #9c9b8a; width: 4px; height: 4px; border-radius: 50%; }
+.stories :is(h2,h3) { margin-top: .55rem; font-size: clamp(1.45rem, 2.2vw, 1.84rem); text-wrap: balance; }
+.stories article > p { font-size: 1rem; margin: .65rem 0 0; }
+.archive h1, .reading h1 { font-size: clamp(2.6rem, 5vw, 4rem); line-height: 1.07; }
+.archive h1 { margin: 3.75rem 0 2.25rem; }
+.reading, .conversation { margin: clamp(2rem, 5vw, 4.5rem) auto 0; max-width: 43rem; overflow-wrap: anywhere; }
+.reading { font: 1.27rem/1.7 Georgia, serif; }
+.reading h1 { margin-bottom: 1.45rem; }
+.reading h2 { margin-top: 2rem; font-size: 1.8rem; }
+.return { display: inline-block; margin-bottom: 2.5rem; }
+.reading .meta { margin-bottom: .7rem; }
+.reading .author { font: 500 1rem var(--sans); margin: -.25rem 0 2rem; }
+.reading figure { margin: 1.75rem 0; }
+.reading figcaption { margin-top: .5rem; text-align: right; color: var(--quiet); font: .85rem/1.6 var(--sans); }
+.reading code, .conversation > p { font-size: .95rem; }
+.reading li + li { margin-top: .55rem; }
+.conversation { padding-top: 2rem; border-top: 1px solid var(--line); }
+.conversation > h2 { font-size: 1.9rem; margin-bottom: 1.4rem; }
+#simple-comment:not(:empty) + .unavailable { display: none; }
+.colophon { border-top: 1px solid var(--line); margin-block: 4rem 1.25rem; padding-block: 1.5rem; font: 500 .9rem var(--sans); color: var(--quiet); }
+
+@media (max-width: 60rem) {
+  .masthead { flex-direction: column; gap: .75rem; padding-block: 1.1rem; }
+  .masthead nav { justify-content: center; }
+  .intro { grid-template-columns: 1fr 1fr; }
+  .kicker { font-size: .66rem; }
+  .meta { flex-wrap: wrap; gap: .3rem .6rem; font-size: .68rem; }
+}
+@media (max-width: 46rem) {
+  .wrap { width: min(90%, 34rem); }
+  .brand { font-size: clamp(1.26rem, 6vw, 1.58rem); gap: .5rem; }
+  .brand img { width: 2.4rem; height: auto; }
+  .masthead nav { gap: 0 1.15rem; }
+  .masthead nav a { font-size: .89rem; }
+  .intro { grid-template-columns: minmax(0, 1fr); gap: 1.4rem; padding-block: 2.1rem .75rem; }
+  .intro h1 { font-size: clamp(2.3rem, 10.1vw, 3.75rem); margin-top: .85rem; }
+  .intro p:not(.kicker) { margin-block: 1rem 1.2rem; }
+  .stories { grid-template-columns: 1fr; gap: 2.25rem; }
+  .stories :is(h2,h3) { font-size: 1.75rem; }
+  .section-head { padding-block: 1.35rem; gap: .45rem; }
+  .section-head h2 { font-size: 1.6rem; }
+  .section-head a { font-size: .85rem; }
+  .reading { font-size: 1.17rem; }
+  .reading h1, .archive h1 { font-size: 2.45rem; }
+  .colophon { gap: .55rem; margin-top: 2.5rem; font-size: .8rem; }
+}

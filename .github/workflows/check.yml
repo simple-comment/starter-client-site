@@ -21,23 +21,6 @@ jobs:
         with:
           node-version: 24
       - run: npm ci
-      - name: Verify the local typeface license and size assets
-        run: |
-          cp village.png "$RUNNER_TEMP"
-          cd "$RUNNER_TEMP"
-          npm install --no-audit --no-fund sharp@0.34.5 playwright-core@1.58.2 @fontsource-variable/fraunces@5
-          node --input-type=module <<'JS'
-          import sharp from 'sharp'
-          import fs from 'node:fs'
-          const folder = 'node_modules/@fontsource-variable/fraunces/'
-          const files = fs.readdirSync(folder+'files').filter(x=>x.includes('-latin-wght-'))
-          console.log('fonts',files)
-          console.log('OFL-START', JSON.stringify(fs.readFileSync(folder+'LICENSE','utf8')))
-          for(const [name,bytes] of [
-            ['scene',await sharp('village.png').flatten({background:'#fbf8ef'}).resize(1290).webp({quality:82}).toBuffer()],
-            ...files.map(x=>[x,fs.readFileSync(folder+'files/'+x)])
-          ]) for (const part of bytes.toString('base64').match(/.{1,1900}/g)) console.log('asset',name,part)
-          JS
       - name: Fetch the public service source and browser driver for this disposable rehearsal
         run: |
           mkdir -p "$RUNNER_TEMP/service"
@@ -58,6 +41,8 @@ jobs:
           ALLOW_ORIGIN: https://localhost:7443
           PARTITIONED_COOKIES: 'true'
         run: |
+          COMMENT_SERVICE=https://127.0.0.1:8443 SITE_PATH=/village npm run build
+          cp -r dist "$RUNNER_TEMP/service/src/static/village"
           cp rehearsal.mjs "$RUNNER_TEMP/service/"
           cd "$RUNNER_TEMP/service"
           export JWT_SECRET="$(openssl rand -hex 48)"
@@ -65,3 +50,10 @@ jobs:
           yarn run setup:database
           yarn run build > "$RUNNER_TEMP/service-build" || { tail -50 "$RUNNER_TEMP/service-build"; exit 1; }
           node rehearsal.mjs
+      - name: Save review images
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: journal-screens
+          path: ${{ runner.temp }}/*.png
+          retention-days: 10
