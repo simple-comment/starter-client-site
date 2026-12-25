@@ -33,6 +33,19 @@ jobs:
            page.setDefaultTimeout(13000)
            const host = new URL(base).hostname
            const broken=[]
+           let notices=0
+           async function openReview(){
+             await page.waitForLoadState('networkidle')
+             if(!(await page.title()).includes('External Content Notice'))return
+             const dest=new URL(page.url())
+             assert(dest.hostname===host && dest.pathname.includes('/simple-comment/starter-client-site/a1a667a9fb1c3b3cf137de358751ee089c476deb/review/'))
+             console.log('External notice, opening our public HTML on',host)
+             notices++
+             await page.getByText('Open the page',{exact:true}).first().click()
+             await page.locator('.brand').first().waitFor({timeout:15000})
+             await page.waitForLoadState('networkidle')
+             broken.length=0
+           }
            const resources = new Set()
            page.on('response', r=>{if(r.status()>=400)broken.push([r.status(),r.url()]);resources.add(new URL(r.url()).pathname)})
            page.on('requestfailed', r=>broken.push(['network',r.url()]))
@@ -44,7 +57,8 @@ jobs:
                await page.waitForTimeout(6500)
                broken.length=0
              }
-             console.log('Final URL',page.url(),'title',await page.title(), 'content', (await page.locator('body').innerText()).slice(0,320))
+             await openReview()
+           console.log('Final URL',page.url(),'title',await page.title(), 'content', (await page.locator('body').innerText()).slice(0,320))
            console.log('Visible links',await page.locator('a').evaluateAll(all=>all.slice(0,4).map(n=>[n.textContent?.slice(0,45),n.href?.slice(0,130)])))
            assert((await page.locator('h1').innerText()).includes('Notes from the'))
              if(!host)assert.equal(await page.locator('script').count(),0)
@@ -58,13 +72,14 @@ jobs:
              for(const selector of ['.button','.stories a','a[href$="festival/index.html"]','.reading a[href$="visit/index.html"]','nav a[href$="examples/index.html"]','.reading a[href$="noticeboard/index.html"]','nav a[href$="about/index.html"]','.brand']){
                await page.locator(selector).first().click()
                await page.waitForLoadState('networkidle')
-               console.log('View',host,await page.locator('h1').innerText())
+               await openReview()
+             console.log('View',host,await page.locator('h1').innerText())
                assert.equal(await page.locator('h1').count(),1)
                assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),390)
              }
              assert.deepEqual(broken,[])
-             results.push(host);console.log('REVIEW PASS',base)
-           } catch(e) {console.log('REVIEW ERROR',base,e.message.slice(0,255),broken.slice(0,5))} finally {await page.close()}
+             results.push(host);console.log('REVIEW PASS',base,'external notices',notices)
+           } catch(e) {console.log('REVIEW ERROR',base,e.message.slice(0,300),broken.slice(0,5), page.url(), await page.title(), (await page.locator('body').innerText()).slice(0,140))} finally {await page.close()}
           }
           const outage=await browser.newPage({ viewport: { width: 375, height: 812 } })
           const requested=[]
@@ -78,6 +93,6 @@ jobs:
           assert(await outage.locator('.unavailable').isVisible())
           console.log('PASS unavailable service leaves the programme and its navigation usable')
           await browser.close()
-          assert(results.includes(''))
+          assert(results.includes('') && results.length>1)
           JS
           node "$RUNNER_TEMP/read.mjs"
