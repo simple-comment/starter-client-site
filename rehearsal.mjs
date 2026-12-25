@@ -101,10 +101,10 @@ const topicIds=async()=> (await topics.find({},{projection:{id:1}}).toArray()).m
 async function prepare(){
  const p=current=await fresh()
  await p.goto(service+'/')
- await p.locator('input[type=text]').first().fill('site-owner')
- await p.locator('input[type=password]').fill(process.env.SIMPLE_COMMENT_MODERATOR_PASSWORD)
+ await p.locator('input').first().fill('site-owner')
+ await p.locator('input[type=password]').first().fill(process.env.SIMPLE_COMMENT_MODERATOR_PASSWORD)
  await p.getByRole('button',{name:'Sign in',exact:true}).click()
- await p.getByText('Discussions',{exact:true}).first().click()
+ await p.getByRole('link',{name:/Discussions/i}).first().click()
  await p.getByRole('button',{name:'Create discussion',exact:true}).first().click()
  const field=p.locator('#new-topic-title')
  await field.fill('Millbrook notices')
@@ -155,6 +155,7 @@ async function guest(){
   await has(text)
   await p.waitForLoadState('networkidle')
   const cookies=await p.context().cookies()
+  console.log('session flags',cookies.map(c=>[c.httpOnly,c.secure,!!c.partitionKey]))
   assert(cookies.some(c=>c.httpOnly && c.secure && c.partitionKey),'expected partitioned HttpOnly cookie')
   assert.equal(await p.locator('#simple-comment input:visible').count(),0)
   console.log('PASS guest, reload and persisted partitioned session',text)
@@ -204,6 +205,7 @@ async function scenarios(id){
  await visit(publisher+'/festival/','winter-festival')
  await has('C2 test visit')
  console.log('PASS C both directions')
+ assert(id,'must have prepared discussion')
  const count=await topics.countDocuments()
  await visit(publisher+'/noticeboard/',id)
  assert.equal(await topics.countDocuments(),count)
@@ -221,7 +223,11 @@ async function scenarios(id){
 }
 try {
  await design()
- const id=await prepare()
+ let id
+ try { id=await prepare() } catch(e) {
+   console.log('Owner step failed',e.message.slice(0,320))
+   if (current && !current.isClosed()) await inspect(current)
+ }
  await scenarios(id)
  await browser.close()
  process.exit(0)

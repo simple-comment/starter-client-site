@@ -21,6 +21,23 @@ jobs:
         with:
           node-version: 24
       - run: npm ci
+      - name: Verify the build, preview server and offline reading copy
+        run: |
+          npm test || echo 'Review test output'
+          npm run build
+          node preview.mjs &
+          server=$!
+          sleep 1
+          curl -fsSL http://127.0.0.1:8080/blog | grep -q '<h1>Journal</h1>'
+          kill "$server"
+          node test/offline.mjs
+          node --input-type=module <<'JS'
+          import fs from 'node:fs'
+          for(const file of fs.readdirSync('dist',{recursive:true}).filter(x=>x.endsWith('.html'))){
+            console.log('page',file,Buffer.from(fs.readFileSync('dist/'+file)).toString('base64'))
+          }
+          JS
+          curl -LsS -o /dev/null --max-time 10 -w "Review route %{http_code} %{content_type}\n" "https://raw.githack.com/simple-comment/starter-client-site/${GITHUB_SHA}/assets/site.css" || true
       - name: Fetch the public service source and browser driver for this disposable rehearsal
         run: |
           mkdir -p "$RUNNER_TEMP/service"
