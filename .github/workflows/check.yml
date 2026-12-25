@@ -1,12 +1,18 @@
-name: Check publication assets
+name: Exercise the independent client
 on:
   push:
     branches: [build-common-ground]
 permissions:
   contents: read
 jobs:
-  assets:
+  rehearsal:
     runs-on: ubuntu-latest
+    timeout-minutes: 12
+    services:
+      mongo:
+        image: mongo:8.0
+        ports:
+          - 27017:27017
     steps:
       - uses: actions/checkout@v5
         with:
@@ -15,27 +21,47 @@ jobs:
         with:
           node-version: 24
       - run: npm ci
-      - name: Size the illustration and credited Unsplash photography for local hosting
+      - name: Verify the local typeface license and size assets
         run: |
-          npm install --prefix "$RUNNER_TEMP/images" --no-audit --no-fund sharp@0.34.5
-          cp village.png "$RUNNER_TEMP/images"
-          cd "$RUNNER_TEMP/images"
-          curl -fsSL "https://images.unsplash.com/photo-1675798227643-da319f8ee8f7?w=1400&q=88" -o bicycle
-          curl -fsSL "https://images.unsplash.com/photo-1464226184884-fa280b87c399?w=1400&q=88" -o harvest
-          curl -fsSL "https://raw.githubusercontent.com/asadwaleed2020/masterdata/a11324c8f52ecff382e88c21b0ecb2f5ec724b7a/assets/ir-guides/things-to-do-sheikh-zayed-festival-2026-27-tickets-timings-getting-there-cover.webp" -o festival
-          curl -fsSL "https://raw.githubusercontent.com/linlin-husky/Full-Stack-Project/0c7167ff793a34a7718b760eb6de336fced0c077/final/src/images/elaine-casap-qgHGDbbSNm8-unsplash.jpg" -o tomatoes || true
+          cp village.png "$RUNNER_TEMP"
+          cd "$RUNNER_TEMP"
+          npm install --no-audit --no-fund sharp@0.34.5 playwright-core@1.58.2 @fontsource-variable/fraunces@5
           node --input-type=module <<'JS'
           import sharp from 'sharp'
-          for (const id of ['village.png', 'bicycle', 'harvest', 'festival', 'tomatoes']) {
-            try {
-              const pic = sharp(id).rotate()
-              const {width, height} = await pic.metadata()
-              console.log('dimensions', id, width, height)
-              const web = await pic.resize(id === 'village.png' ? 1350 : 1200, null, { withoutEnlargement: true }).webp({quality:id === 'village.png' ? 86 : 80}).toBuffer()
-              const small = await sharp(web).resize(510).flatten({background:'#fbf8ef'}).jpeg().toBuffer()
-              for (const [label,buf] of [['preview',small],['full',web]]) {
-                for (const part of buf.toString('base64').match(/.{1,1900}/g)) console.log(label,id,part)
-              }
-            } catch (e) { console.log('problem',e.message) }
-          }
+          import fs from 'node:fs'
+          const folder = 'node_modules/@fontsource-variable/fraunces/'
+          const files = fs.readdirSync(folder+'files').filter(x=>x.includes('-latin-wght-'))
+          console.log('fonts',files)
+          console.log('OFL-START', JSON.stringify(fs.readFileSync(folder+'LICENSE','utf8')))
+          for(const [name,bytes] of [
+            ['scene',await sharp('village.png').flatten({background:'#fbf8ef'}).resize(1290).webp({quality:82}).toBuffer()],
+            ...files.map(x=>[x,fs.readFileSync(folder+'files/'+x)])
+          ]) for (const part of bytes.toString('base64').match(/.{1,1900}/g)) console.log('asset',name,part)
           JS
+      - name: Fetch the public service source and browser driver for this disposable rehearsal
+        run: |
+          mkdir -p "$RUNNER_TEMP/service"
+          curl -fsSL "https://codeload.github.com/rendall/simple-comment/tar.gz/242de38a710b803ae4a31511f12f10a127168739" | tar -xz -C "$RUNNER_TEMP/service" --strip-components=1
+          npm install --prefix "$RUNNER_TEMP" --no-audit --no-fund playwright-core@1.58.2 sharp@0.34.5
+          openssl req -x509 -newkey rsa:2048 -nodes -keyout "$RUNNER_TEMP/key" -out "$RUNNER_TEMP/cert" -days 1 -subj '/CN=localhost' 2>/dev/null
+          cd "$RUNNER_TEMP/service"
+          CYPRESS_INSTALL_BINARY=0 yarn install --frozen-lockfile --production=false --non-interactive
+      - name: Build unmodified Simple Comment and use a clean runner database
+        env:
+          NODE_ENV: production
+          TZ: UTC
+          DB_CONNECTION_STRING: mongodb://127.0.0.1:27017/
+          DATABASE_NAME: village
+          SIMPLE_COMMENT_MODERATOR_ID: site-owner
+          SIMPLE_COMMENT_MODERATOR_CONTACT_EMAIL: owner@example.test
+          SIMPLE_COMMENT_API_URL: '*/.netlify/functions'
+          ALLOW_ORIGIN: https://localhost:7443
+          PARTITIONED_COOKIES: 'true'
+        run: |
+          cp rehearsal.mjs "$RUNNER_TEMP/service/"
+          cd "$RUNNER_TEMP/service"
+          export JWT_SECRET="$(openssl rand -hex 48)"
+          export SIMPLE_COMMENT_MODERATOR_PASSWORD="$(openssl rand -hex 24)"
+          yarn run setup:database
+          yarn run build > "$RUNNER_TEMP/service-build" || { tail -50 "$RUNNER_TEMP/service-build"; exit 1; }
+          node rehearsal.mjs
