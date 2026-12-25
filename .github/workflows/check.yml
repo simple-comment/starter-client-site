@@ -1,0 +1,27 @@
+name: Check publication assets
+on:
+  push:
+    branches: [build-common-ground]
+permissions:
+  contents: read
+jobs:
+  assets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - name: Check the Markdown dependency and lockfile
+        run: |
+          npm install --ignore-scripts --no-audit --no-fund --package-lock-only
+          cat package-lock.json
+          google-chrome --version
+      - name: Check selected public Unsplash photo downloads for local hosting
+        run: |
+          for id in qgHGDbbSNm8 d284XSho6gU DjXpk-YBNrw; do
+            curl -fsSL --max-time 25 -o "$id.jpg" -w "Photo $id %{http_code} %{content_type} %{url_effective}\n" "https://unsplash.com/photos/$id/download?w=1200" || continue
+            file "$id.jpg"
+          done
