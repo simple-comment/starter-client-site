@@ -1,5 +1,6 @@
 name: Check publication assets
 on:
+  pull_request:
   push:
     branches: [build-common-ground]
 permissions:
@@ -24,4 +25,12 @@ jobs:
           for id in qgHGDbbSNm8 d284XSho6gU DjXpk-YBNrw; do
             curl -fsSL --max-time 25 -o "$id.jpg" -w "Photo $id %{http_code} %{content_type} %{url_effective}\n" "https://unsplash.com/photos/$id/download?w=1200" || continue
             file "$id.jpg"
+          done
+      - name: Produce a web-sized edition of the original illustration
+        run: |
+          convert village.png -resize '1350x>' -quality 86 /tmp/village.webp
+          identify /tmp/village.webp
+          convert /tmp/village.webp -background '#faf7ed' -alpha remove -resize 550x /tmp/thumb.jpg
+          for image in /tmp/village.webp /tmp/thumb.jpg; do
+            base64 -w 2000 "$image" | sed "s/^/$(basename "$image") /"
           done
