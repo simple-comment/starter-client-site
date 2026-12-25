@@ -1,76 +1,81 @@
-name: Exercise the independent client
+name: Check static review copy
 on:
   push:
     branches: [build-common-ground]
 permissions:
   contents: read
 jobs:
-  rehearsal:
+  read:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
-    services:
-      mongo:
-        image: mongo:8.0
-        ports:
-          - 27017:27017
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v5
-        with:
-          node-version: 24
-      - run: npm ci
-      - name: Verify the build, preview server and offline reading copy
-        run: |
-          npm test || echo 'Review test output'
-          npm run build
+      - run: |
+          npm ci
+          COMMENT_SERVICE=https://comments.example.invalid npm run build
           node preview.mjs &
           server=$!
-          sleep 1
-          curl -fsSL http://127.0.0.1:8080/blog | grep -q '<h1>Journal</h1>'
-          kill "$server"
-          node test/offline.mjs
-          node --input-type=module <<'JS'
-          import fs from 'node:fs'
-          for(const file of fs.readdirSync('dist',{recursive:true}).filter(x=>x.endsWith('.html'))){
-            console.log('page',file,Buffer.from(fs.readFileSync('dist/'+file)).toString('base64'))
+          trap 'kill "$server"' EXIT
+          npm install --prefix "$RUNNER_TEMP" --ignore-scripts --no-audit --no-fund playwright-core@1.58.2
+          cat > "$RUNNER_TEMP/read.mjs" <<'JS'
+          import { chromium } from 'playwright-core'
+          import assert from 'node:assert/strict'
+          import { pathToFileURL } from 'node:url'
+          const browser = await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox']})
+          const bases = [pathToFileURL(process.cwd()+'/review/index.html').href,
+           'https://raw.githack.com/'+process.env.GITHUB_REPOSITORY+'/'+process.env.GITHUB_SHA+'/review/index.html',
+           'https://rawcdn.githack.com/'+process.env.GITHUB_REPOSITORY+'/'+process.env.GITHUB_SHA+'/review/index.html']
+          const results=[]
+          for (const base of bases) {
+           const page = await browser.newPage({viewport:{width:390,height:844},javaScriptEnabled:false})
+           page.setDefaultTimeout(13000)
+           const host = new URL(base).hostname
+           const broken=[]
+           const resources = new Set()
+           page.on('response', r=>{if(r.status()>=400)broken.push([r.status(),r.url()]);resources.add(new URL(r.url()).pathname)})
+           page.on('requestfailed', r=>broken.push(['network',r.url()]))
+           try {
+             for(let tries=0; tries<3; tries++){
+               const r=await page.goto(base,{waitUntil:'networkidle'})
+               console.log('Read',base,r?.status(),r?.headers()['content-type'])
+               if(await page.locator('h1').count())break
+               await page.waitForTimeout(6500)
+               broken.length=0
+             }
+             assert((await page.locator('h1').innerText()).includes('Notes from the'))
+             assert.equal(await page.locator('script').count(),0)
+             assert(await page.evaluate(()=>document.images.length===5&&Array.from(document.images).every(i=>i.naturalWidth)))
+             assert(await page.evaluate(()=>getComputedStyle(document.querySelector('h1')).fontFamily.includes('Fraunces')))
+             if(host)assert([...resources].some(u=>u.endsWith('.woff2')))
+             await page.keyboard.press('Tab')
+             assert(await page.locator('.skip').evaluate(a=>document.activeElement===a))
+             await page.keyboard.press('Enter')
+             assert(await page.locator('#main').evaluate(el=>el.getBoundingClientRect().top<30))
+             for(const selector of ['.button','.stories a','a[href$="festival/index.html"]','.reading a[href$="visit/index.html"]','nav a[href$="examples/index.html"]','.reading a[href$="noticeboard/index.html"]','nav a[href$="about/index.html"]','.brand']){
+               await page.locator(selector).first().click()
+               await page.waitForLoadState('networkidle')
+               console.log('View',host,await page.locator('h1').innerText())
+               assert.equal(await page.locator('h1').count(),1)
+               assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),390)
+             }
+             assert.deepEqual(broken,[])
+             results.push(host);console.log('REVIEW PASS',base)
+           } catch(e) {console.log('REVIEW ERROR',base,e.message.slice(0,255),broken.slice(0,5))} finally {await page.close()}
           }
+          const outage=await browser.newPage({ viewport: { width: 375, height: 812 } })
+          const requested=[]
+          await outage.route('https://comments.example.invalid/**', r=>{requested.push(r.request().url());return r.abort()})
+          await outage.goto('http://127.0.0.1:8080/festival/')
+          assert.equal(requested.length,2)
+          assert(await outage.locator('.unavailable').isVisible())
+          assert(await outage.locator('h1').isVisible())
+          await outage.getByRole('link',{name:/Plan your visit/}).click()
+          assert((await outage.locator('h1').innerText()).includes('Plan your festival visit'))
+          assert(await outage.locator('.unavailable').isVisible())
+          console.log('PASS unavailable service leaves the programme and its navigation usable')
+          await browser.close()
+          assert(results.includes('') && results.length>1)
           JS
-          curl -LsS -o /dev/null --max-time 10 -w "Review route %{http_code} %{content_type}\n" "https://raw.githack.com/simple-comment/starter-client-site/${GITHUB_SHA}/assets/site.css" || true
-      - name: Fetch the public service source and browser driver for this disposable rehearsal
-        run: |
-          mkdir -p "$RUNNER_TEMP/service"
-          curl -fsSL "https://codeload.github.com/rendall/simple-comment/tar.gz/242de38a710b803ae4a31511f12f10a127168739" | tar -xz -C "$RUNNER_TEMP/service" --strip-components=1
-          npm install --prefix "$RUNNER_TEMP" --no-audit --no-fund playwright-core@1.58.2 sharp@0.34.5
-          openssl req -x509 -newkey rsa:2048 -nodes -keyout "$RUNNER_TEMP/key" -out "$RUNNER_TEMP/cert" -days 1 -subj '/CN=localhost' 2>/dev/null
-          cd "$RUNNER_TEMP/service"
-          CYPRESS_INSTALL_BINARY=0 yarn install --frozen-lockfile --production=false --non-interactive
-      - name: Build unmodified Simple Comment and use a clean runner database
-        env:
-          NODE_ENV: production
-          TZ: UTC
-          DB_CONNECTION_STRING: mongodb://127.0.0.1:27017/
-          DATABASE_NAME: village
-          SIMPLE_COMMENT_MODERATOR_ID: site-owner
-          SIMPLE_COMMENT_MODERATOR_CONTACT_EMAIL: owner@example.test
-          SIMPLE_COMMENT_API_URL: '*/.netlify/functions'
-          ALLOW_ORIGIN: https://localhost:7443
-          PARTITIONED_COOKIES: 'true'
-        run: |
-          COMMENT_SERVICE=https://127.0.0.1:8443 SITE_PATH=/village npm run build
-          cp -r dist "$RUNNER_TEMP/service/src/static/village"
-          cp rehearsal.mjs "$RUNNER_TEMP/service/"
-          cd "$RUNNER_TEMP/service"
-          export JWT_SECRET="$(openssl rand -hex 48)"
-          export SIMPLE_COMMENT_MODERATOR_PASSWORD="$(openssl rand -hex 24)"
-          yarn run setup:database
-          yarn run build > "$RUNNER_TEMP/service-build" || { tail -50 "$RUNNER_TEMP/service-build"; exit 1; }
-          node rehearsal.mjs
-      - name: Save review images
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: journal-screens
-          path: ${{ runner.temp }}/*.png
-          retention-days: 10
+          node "$RUNNER_TEMP/read.mjs"

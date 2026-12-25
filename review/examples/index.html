@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta name="robots" content="noindex">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Four ways to follow a conversation · The Common Ground</title>
+  <link rel="icon" href="../assets/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../assets/site.css">
+  
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="masthead wrap">
+    <a class="brand" href="../index.html"><img src="../assets/mark.svg" width="48" height="43" alt="">The Common Ground</a>
+    <nav aria-label="Main"><a href="../index.html">Home</a>
+      <a href="../blog/index.html">Journal</a>
+      <a href="../festival/index.html">Events</a>
+      <a href="../noticeboard/index.html">Noticeboard</a>
+      <a href="../about/index.html">About</a>
+      <a href="index.html" aria-current="page">Examples</a></nav>
+  </header>
+  <main class="wrap" id="main">
+    <article class="reading">
+    
+    <h1>Four ways to follow a conversation</h1>
+    
+    <p>If comments are connected, try these short walks through the journal. Otherwise, <a href="https://github.com/simple-comment/starter-client-site/tree/e7f5ba34351dc54838e01140bbf2b6cee3fef022#connect-comments">connect a copy of the site</a> first. Use a test name and leave out personal details.</p>
+<h2>A · A conversation for each story</h2>
+<p>Leave a comment on <a href="../blog/2026-12-15-winter-holiday-festival/index.html">the festival story</a>, then visit <a href="../blog/2026-09-12-saturday-at-the-repair-cafe/index.html">the repair café</a>. Go back and reload the first page. Your comment belongs to the first story. Both pages use the same <a href="https://github.com/simple-comment/starter-client-site/blob/e7f5ba34351dc54838e01140bbf2b6cee3fef022/comments.mjs">standard embed</a>.</p>
+<p>Here’s the route we recorded with Simple Comment <a href="https://github.com/rendall/simple-comment/tree/242de38a710b803ae4a31511f12f10a127168739">242de38</a> on our local test website.</p>
+<ol>
+<li><a href="https://github.com/simple-comment/starter-client-site/blob/e7f5ba34351dc54838e01140bbf2b6cee3fef022/content/blog/2026-12-15-winter-holiday-festival.md">Markdown file</a> · <code>content/blog/2026-12-15-winter-holiday-festival.md</code></li>
+<li><a href="../blog/2026-12-15-winter-holiday-festival/index.html">Published page</a> · <code>/blog/2026-12-15-winter-holiday-festival/</code></li>
+<li>Discussion at <code>https://localhost:7443</code> · <code>https-localhost-7443-blog-2026-12-15-winter-holiday-festival</code></li>
+</ol>
+<p>That widget uses the full address. Changing just the headline keeps the conversation. Changing domains or adding a query or fragment can select a different one. <a href="https://github.com/rendall/simple-comment/issues/566">More about connecting pages</a>.</p>
+<h2>B · A page nobody has visited</h2>
+<p>Try this in your fork. Add <code>content/blog/first-frost.md</code> with a heading and a paragraph, then rebuild. Visit <code>/blog/first-frost/</code> while signed out. Post as a guest if allowed, and reload.</p>
+<p>The <a href="https://github.com/simple-comment/starter-client-site/blob/e7f5ba34351dc54838e01140bbf2b6cee3fef022/build.mjs">build</a> turns the file into a page with the <a href="https://github.com/simple-comment/starter-client-site/blob/e7f5ba34351dc54838e01140bbf2b6cee3fef022/template.html">shared template</a> before anyone visits. A dynamic site could generate a page when requested. Either way, the service can start the discussion on that first visit, even if its owner has never seen the new address. Posting and registration have separate rules.</p>
+<h2>C · Two pages, one festival</h2>
+<p>Ask a question on <a href="../festival/index.html">the programme</a>, then open <a href="../festival/visit/index.html">visitor information</a>. Both pages select <code>winter-festival</code> in the <a href="https://github.com/simple-comment/starter-client-site/blob/e7f5ba34351dc54838e01140bbf2b6cee3fef022/comments.mjs">module following the widget</a>. Change that selection to open a different conversation. The festival story still has its own.</p>
+<h2>D · A noticeboard prepared in advance</h2>
+<p>Visit the <a href="../noticeboard/index.html">noticeboard</a>. Its owner can <a href="https://github.com/rendall/simple-comment/blob/master/docs/create-discussion.md">prepare a discussion</a> in Service Home, even when automatic creation is off. Copy the exact ID from <strong>Use on website</strong> into <a href="https://github.com/simple-comment/starter-client-site/blob/e7f5ba34351dc54838e01140bbf2b6cee3fef022/site.json">the public settings</a>, including any suffix. Choosing an ID grants no extra permissions.</p>
+
+  </article>
+    
+  </main>
+  <footer class="colophon wrap">
+    <span>The Common Ground · Millbrook</span>
+    <a href="#main">Back to top ↑</a>
+  </footer>
+</body>
+</html>
